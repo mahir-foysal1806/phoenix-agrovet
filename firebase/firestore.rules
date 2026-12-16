@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      // Customers may submit an order request. Admins can read and manage all orders.
+      allow create: if request.resource.data.keys().hasAll(['customer','items','total','channel','status','createdAt'])
+        && request.resource.data.customer is map
+        && request.resource.data.customer.keys().hasAll(['name','phone','address'])
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 30
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0
+        && request.resource.data.channel in ['website']
+        && request.resource.data.status == 'pending';
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}
